@@ -1,0 +1,114 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  font:
+    14px/1.6 system-ui,
+    sans-serif;
+  background: var(--panel-bg, Canvas);
+  color: var(--text-primary, CanvasText);
+  max-width: 780px;
+  padding: clamp(12px, 3vw, 30px);
+  margin: auto;
+  --line: var(--border-default, color-mix(in srgb, currentColor 16%, transparent));
+  --ink: light-dark(#1c6359, #92d4bf);
+}
+h2,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: 16px;
+  font-weight: 630;
+}
+section,
+form {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+section {
+  border: 1px solid var(--line);
+  padding: 16px;
+  border-radius: 16px;
+}
+label {
+  display: grid;
+  gap: 6px;
+  font-weight: 550;
+  min-width: 0;
+}
+button,
+select,
+textarea {
+  color: inherit;
+  background: var(--surface, Canvas);
+  font: inherit;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  min-width: 0;
+}
+select,
+textarea {
+  width: 100%;
+  font-weight: 400;
+}
+textarea {
+  resize: vertical;
+}
+button {
+  cursor: pointer;
+  font-weight: 560;
+}
+button.primary {
+  background: var(--ink);
+  color: light-dark(white, #10271f);
+  border-color: transparent;
+}
+button:hover {
+  filter: brightness(0.92);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.row > :first-child {
+  flex: 1;
+}
+.row > input {
+  flex: none !important;
+}
+small,
+.muted {
+  font-size: 13px;
+  opacity: 0.76;
+  font-weight: 400;
+}
+strong {
+  color: var(--ink);
+}
+article {
+  border-left: 2px solid var(--ink);
+  padding-left: 12px;
+  display: grid;
+  gap: 4px;
+}
+p,
+h2,
+article {
+  overflow-wrap: anywhere;
+}
+#notice {
+  color: var(--ink);
+  font-weight: 550;
+}
+[hidden] {
+  display: none !important;
+}

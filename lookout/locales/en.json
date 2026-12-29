@@ -1,0 +1,19 @@
+{
+  "name": "Lookout",
+  "description": "A second model checks tool activity in one selected local task, flags risks and can speak up in that task.",
+  "whenToUse": "Start pair review for this task, inspect its warnings and delivery history, or stop review.",
+  "panel": {
+    "title": "Lookout"
+  },
+  "tools": {
+    "lookout_start": {
+      "description": "Start a time-limited review of this local task only on explicit request. Set focus to the goal and constraints. Sends tool excerpts to the utility model and may incur costs. Set speak only if the user requests automatic interjections. Defaults to log only."
+    },
+    "lookout_status": {
+      "description": "Read only this task’s review status, usage and timeline."
+    },
+    "lookout_stop": {
+      "description": "Stop review for this task and discard pending excerpts. Keeps the timeline."
+    }
+  }
+}

@@ -1,0 +1,4 @@
+node_modules/
+dist/
+*.cindy
+.DS_Store
