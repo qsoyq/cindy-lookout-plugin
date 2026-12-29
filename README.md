@@ -3,6 +3,7 @@
 <img src="lookout/icon.png" width="96" alt="探头狐">
 
 [![Test and package](https://github.com/qsoyq/cindy-lookout-plugin/actions/workflows/check.yml/badge.svg)](https://github.com/qsoyq/cindy-lookout-plugin/actions/workflows/check.yml)
+[![Release](https://github.com/qsoyq/cindy-lookout-plugin/actions/workflows/release.yml/badge.svg)](https://github.com/qsoyq/cindy-lookout-plugin/actions/workflows/release.yml)
 [English](lookout/README.md) · [中文](lookout/README.zh-CN.md) · [Releases](https://github.com/qsoyq/cindy-lookout-plugin/releases)
 
 在 Cindy 桌面端给一项任务配一个旁观者。主模型照常工作，守望把最近的工具活动交给辅助模型复核。发现风险时，它能在原任务插话，留下一条带时间、依据和投递结果的记录。
@@ -40,7 +41,9 @@ npm run package
 ## 发布
 
 1. 在 PR 中更新 `lookout/ghost.json` 的 `version` 和 `releaseNotes`。版本遵循 SemVer，支持预发布，不含构建元数据。CI 不代改版本。
-2. PR 与 main 推送都会测试并打包。main 更新后，工作流核实提交对应已合并到本仓库 main 的 PR，并对比推送前后的版本。首次建分支、直接推送、未升版、已有同名标签或 Release 均跳过发布。
+2. 提交 PR 时，Test and package 运行测试并打包。合入 main 后，[Release](https://github.com/qsoyq/cindy-lookout-plugin/actions/workflows/release.yml) 复用同一套检查，比较合并前后的版本，并核对提交与 PR 的关联。直接推送、未升版、已有同名标签或 Release 均跳过自动发布。
 3. 符合条件时下载同一工作流中已测试的包，核对 ZIP、插件 ID、版本，生成 SHA-256 和说明，针对合并提交创建 GitHub Release 与 v 版本标签。预发布版不标 Latest。不会向 Cindy 社区市场投稿。
+
+首次建仓没有可供比较的旧版本。仅当仓库还没有任何标签或 Release 时，可在 Actions → Release → Run workflow 选择 main，输入清单中的完整版本号（不带 v）补发首版。工作流会复核 main 最新提交和清单版本。后续版本随升版 PR 自动发布。
 
 工作流使用仓库自带的 GITHUB_TOKEN，发布作业需要读取 PR 和写入仓库内容。若需撤回功能，用新 PR 回退代码并提高补丁版本，不复用已发布标签。

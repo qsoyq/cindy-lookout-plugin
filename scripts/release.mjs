@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 const ZERO_SHA = '0000000000000000000000000000000000000000'
@@ -211,25 +212,64 @@ export function isMergedMainPR(pulls, repo, sha) {
   )
 }
 
-function runPlan() {
-  const repo = process.env.GITHUB_REPOSITORY
-  if (!repo) throw Error('GITHUB_REPOSITORY is required')
+// The push event can precede GitHub's association of the commit with its PR.
+async function mergedPush(repo, sha) {
+  for (const wait of [0, 2000, 5000]) {
+    if (wait) await delay(wait)
+    const pulls = JSON.parse(
+      execFileSync('gh', ['api', 'repos/' + repo + '/commits/' + sha + '/pulls'], { encoding: 'utf8' }),
+    )
+    if (isMergedMainPR(pulls, repo, sha)) return true
+  }
+  return false
+}
+
+async function planRelease() {
+  const {
+    GITHUB_REPOSITORY: repo,
+    GITHUB_SHA: sha,
+    GITHUB_REF: ref,
+    GITHUB_EVENT_NAME: event,
+    FIRST_VERSION: firstVersion,
+  } = process.env
+  if (!repo || !sha || ref !== 'refs/heads/main') throw Error('Release requires the main branch and commit')
   const currentManifest = JSON.parse(readFileSync('lookout/ghost.json', 'utf8'))
-  const beforeManifest = readBeforeManifest(process.env.BEFORE_SHA)
-  const sha = process.env.GITHUB_SHA
-  if (!sha || !beforeManifest) return writeOutputs({ should_release: false, reason: 'no_prior_version' })
-  const pulls = JSON.parse(
-    execFileSync('gh', ['api', 'repos/' + repo + '/commits/' + sha + '/pulls'], { encoding: 'utf8' }),
-  )
-  if (!isMergedMainPR(pulls, repo, sha))
-    return writeOutputs({ should_release: false, reason: 'not_merged_pr' })
+  const { version } = validateManifest(currentManifest)
+  let beforeManifest = null
+
+  if (event === 'push') {
+    beforeManifest = readBeforeManifest(process.env.BEFORE_SHA)
+    if (!beforeManifest) return { shouldRelease: false, reason: 'no_prior_version' }
+    if (!parseSemver(beforeManifest.version)) throw Error('Invalid previous manifest version')
+    const change = evaluateRelease({ currentManifest, beforeManifest })
+    if (!change.shouldRelease) return change
+    if (!(await mergedPush(repo, sha))) return { shouldRelease: false, reason: 'not_merged_pr' }
+  } else if (event === 'workflow_dispatch') {
+    if (firstVersion !== version) throw Error('First release input must match ghost.json version ' + version)
+    const [head] = listRemoteNames('repos/' + repo + '/git/ref/heads/main', '.object.sha')
+    if (head !== sha) throw Error('First release must target the current main commit')
+  } else {
+    throw Error('Unsupported release event')
+  }
+
   const existingTags = listRemoteNames(`repos/${repo}/tags?per_page=100`, '.[].name')
   const existingReleaseTags = listRemoteNames(`repos/${repo}/releases?per_page=100`, '.[].tag_name')
   const plan = evaluateRelease({ currentManifest, beforeManifest, existingTags, existingReleaseTags })
+  if (event === 'workflow_dispatch' && plan.shouldRelease &&
+      (existingTags.length || existingReleaseTags.length)) {
+    throw Error('Manual bootstrap is only allowed before the first tag or release')
+  }
+  return plan
+}
 
-  console.log(
-    `Release plan: shouldRelease=${plan.shouldRelease} reason=${plan.reason} tag=${plan.tag} markLatest=${plan.markLatest}`,
-  )
+async function runPlan() {
+  const plan = await planRelease()
+  const summary = plan.shouldRelease
+    ? 'Release candidate: ' + plan.tag
+    : 'Skipped release: ' + plan.reason
+  console.log(summary)
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n')
+  if (!plan.shouldRelease) return writeOutputs({ should_release: false, reason: plan.reason })
   writeOutputs({
     should_release: plan.shouldRelease,
     reason: plan.reason,
@@ -287,7 +327,7 @@ function runPrepare() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const cmd = process.argv[2]
-  if (cmd === 'plan') runPlan()
+  if (cmd === 'plan') await runPlan()
   else if (cmd === 'prepare') runPrepare()
   else throw Error(`Usage: node scripts/release.mjs <plan|prepare> (got: ${cmd ?? 'none'})`)
 }
